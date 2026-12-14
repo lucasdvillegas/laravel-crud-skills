@@ -31,15 +31,33 @@ Si falta una dependencia de frontend, el skill pide aprobación antes de instala
 Requiere Node.js 22.20+.
 
 ```bash
-npx skills add lucasdvillegas/laravel-crud-skills --skill laravel-crud -a opencode -y
+npx skills add lucasdvillegas/laravel-crud-skills --skill laravel-crud -a opencode -y --no-lockfile
 ```
 
-Instala el skill en el proyecto actual. El CLI lo copia a `.agents/skills/laravel-crud` (OpenCode también detecta esa ruta) y registra el lock en `skills-lock.json`.
+Instala el skill en el proyecto actual. El CLI lo copia a `.agents/skills/laravel-crud` (OpenCode también detecta esa ruta). `--no-lockfile` evita que se cree `skills-lock.json`; los archivos del skill quedan en `.agents/skills/laravel-crud`.
 
 Para instalarlo globalmente:
 
 ```bash
-npx skills add lucasdvillegas/laravel-crud-skills --skill laravel-crud -a opencode -g -y
+npx skills add lucasdvillegas/laravel-crud-skills --skill laravel-crud -a opencode -g -y --no-lockfile
+```
+
+Si no querés pasar `--no-lockfile` en cada instalación, creá `skills.config.yaml` en la raíz del proyecto o ejecutá:
+
+```bash
+npx skills config set lockfile false
+```
+
+Eso configura:
+
+```yaml
+lockfile: false
+```
+
+Si ya tenías un `skills-lock.json` generado, eliminalo del repo:
+
+```bash
+git rm skills-lock.json
 ```
 
 Si usás otro agente además de OpenCode, cambiá o repetí `-a` (`claude-code`, `cursor`, `codex`, etc.).
