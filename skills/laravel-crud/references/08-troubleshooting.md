@@ -210,9 +210,76 @@ O usá un fallback nativo si el proyecto no usa shadcn.
 
 ### El toast de éxito aparece dos veces
 
-**Causa:** el backend usa flash global y la página también muestra un toast local.
+**Causa:** el backend usa flash global y la página/`FormModal`/`ButtonDeleteAction` también muestra un toast local.
 
-**Solución:** elegí un solo mecanismo. Si existe `initializeFlashToast`, quitá el toast local de éxito y dejá el flash del backend.
+**Solución:** elegí un solo mecanismo. Si existe `initializeFlashToast`, quitá los `toast` locales de éxito de `FormModal`, `ButtonDeleteAction` y páginas, y dejá el flash del backend.
+
+### `Failed to resolve import "@/components/ui/dialog"`
+
+**Causa:** falta el componente `Dialog` de shadcn-vue, necesario para el `FormModal` y `ButtonDeleteAction`.
+
+**Solución:** pedí aprobación y ejecutá:
+
+```bash
+npx shadcn-vue@latest add dialog
+```
+
+### El modal no se abre o se muestra vacío en edición
+
+**Causa:** `Index.vue` no está pasando el item editado o el modal no está vinculado con `v-model:open`.
+
+**Solución:** verificá:
+
+```vue
+<PropertyTypeFormModal
+    v-model:open="formModalOpen"
+    :property-type="editingItem"
+/>
+```
+
+`editingItem` debe ser `null` para crear y el registro completo para editar. El modal debe declarar `open: boolean` y `propertyType: PropertyType | null` y emitir `update:open`.
+
+### El modal conserva los datos del registro anterior o no se resetea
+
+**Causa:** falta el `watch` sobre `props.open` con `resetForm`.
+
+**Solución:** al abrir el modal, ejecutá:
+
+```ts
+watch(
+    () => props.open,
+    (open) => {
+        if (open) {
+            resetForm({ values: getInitialValues() });
+            setErrors({});
+        }
+    },
+);
+```
+
+`getInitialValues()` debe usar `props.propertyType?.campo ?? default` para tolerar creación (`null`) y edición.
+
+### 404 en `/operationTypes/create` o `/operationTypes/{id}/edit`
+
+**Causa:** es un CRUD en **modo modal (<4 campos)**; esas rutas no existen a propósito.
+
+**Solución:** no agregues `create`/`edit` al controlador ni `Create.vue`/`Update.vue`. El alta y la edición se abren desde los botones del `Index.vue` en un `FormModal` con `Dialog`. La ruta debe usar `->only(['index', 'store', 'update', 'destroy'])`.
+
+### Falta `ButtonDeleteAction` o `DataTablePagination`
+
+**Causa:** no se crearon/reutilizaron los componentes compartidos.
+
+**Solución:** creá ambos en `resources/js/components/TableComponentes/` usando las plantillas, o importá los existentes del proyecto. El `Index.vue` debe importar y renderizar los dos; `ButtonDeleteAction` recibe `:url="route.destroy.url(item.id)"`, `title` y `description`.
+
+### Botones sin `cursor-pointer`
+
+**Causa:** se confió solo en el estilo base del componente `Button` o se olvidaron los botones del modal, la paginación o `ButtonDeleteAction`.
+
+**Solución:** agregá `cursor-pointer` explícito a cada `<Button>` y a los enlaces con apariencia de botón. Revisá con:
+
+```bash
+grep -rn "<Button" resources/js/pages resources/js/components | grep -v "cursor-pointer"
+```
 
 ### El sidebar no muestra el CRUD
 

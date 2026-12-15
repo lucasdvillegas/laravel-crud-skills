@@ -17,7 +17,7 @@ Si faltan y el usuario aprueba:
 
 ```bash
 npm install vee-validate yup vue-sonner
-npx shadcn-vue@latest add table alert-dialog tooltip select
+npx shadcn-vue@latest add table dialog tooltip select
 ```
 
 Agregá `checkbox` y `textarea` solo si los campos los necesitan:
@@ -28,13 +28,33 @@ npx shadcn-vue@latest add checkbox textarea
 
 Verificá que el layout monte `<Toaster />` de `vue-sonner`. Si el proyecto usa otro sistema de notificaciones, adaptá o quitá los `toast`.
 
-Verificá también que existan `InputError.vue`, `Spinner`, `Card`, `Button`, `Input`, `Label`, `Table`, `Select`, `Checkbox`, `AlertDialog` y `Tooltip`. Si falta alguno, adaptá o pedí aprobación antes de instalarlo. Reemplazá `@lucide/vue` por el paquete de iconos real.
+Verificá también que existan `InputError.vue`, `Spinner`, `Card`, `Button`, `Input`, `Label`, `Table`, `Dialog`, `Select`, `Checkbox` y `Tooltip`. Si falta alguno, adaptá o pedí aprobación antes de instalarlo. Reemplazá `@lucide/vue` por el paquete de iconos real.
 
 No instales dependencias sin aprobación. Si no se pueden instalar, usá el fallback de `useForm` de Inertia y componentes nativos.
 
-Si el proyecto no usa shadcn-vue, reemplazá `Card`, `Table`, `Select`, `Checkbox`, `Button`, `Input`, `Label` y `AlertDialog` por HTML + Tailwind nativo. No importes componentes que no existen.
+Si el proyecto no usa shadcn-vue, reemplazá `Card`, `Table`, `Dialog`, `Select`, `Checkbox`, `Button`, `Input` y `Label` por HTML + Tailwind nativo. No importes componentes que no existen.
+
+## Modo de UI: modal o páginas
+
+- **Menos de 4 campos editables (1, 2 o 3):** usar `Index.vue` + `{Model}FormModal.vue` con `Dialog`. No crear `Create.vue` ni `Update.vue`; el modal se encarga de crear y editar.
+- **4 o más campos:** usar `Index.vue` + `Create.vue` + `Update.vue`.
+
+En ambos modos el listado siempre importa y usa:
+
+- `TableComponentes/DataTablePagination.vue`
+- `TableComponentes/ButtonDeleteAction.vue`
 
 ## Archivos
+
+**Modo modal (<4 campos):**
+
+```text
+{typesRoot}/{type_file}.ts
+{pagesRoot}/{Model}/Index.vue
+{componentsRoot}/{Model}/{Model}FormModal.vue
+```
+
+**Modo página (>=4 campos):**
 
 ```text
 {typesRoot}/{type_file}.ts
@@ -43,12 +63,14 @@ Si el proyecto no usa shadcn-vue, reemplazá `Card`, `Table`, `Select`, `Checkbo
 {pagesRoot}/{Model}/Update.vue
 ```
 
-Opcionales, solo si no existen:
+**Siempre, en ambos modos:**
 
 ```text
-{componentsRoot}/DataTablePagination.vue
-{componentsRoot}/DeleteActionButton.vue
+{componentsRoot}/TableComponentes/DataTablePagination.vue
+{componentsRoot}/TableComponentes/ButtonDeleteAction.vue
 ```
+
+Si los componentes de tabla ya existen en el proyecto, usalos tal cual (aunque estén en otra carpeta como `components/`). Si no existen, crealos en `TableComponentes/`.
 
 ## Tipo TypeScript
 
@@ -88,10 +110,9 @@ Estructura recomendada:
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { Pencil, Plus, Search } from '@lucide/vue';
 import { ref, watch } from 'vue';
-import { toast } from 'vue-sonner';
 
-import DataTablePagination from '@/components/DataTablePagination.vue';
-import DeleteActionButton from '@/components/DeleteActionButton.vue';
+import ButtonDeleteAction from '@/components/TableComponentes/ButtonDeleteAction.vue';
+import DataTablePagination from '@/components/TableComponentes/DataTablePagination.vue';
 import { Input } from '@/components/ui/input';
 import {
     Table,
@@ -155,15 +176,8 @@ const applyFilters = () => {
     );
 };
 
-`preserveState: true` evita que el input pierda foco en Inertia 3. Si querés evitar una request por tecla, agregá debounce o dispará la búsqueda con Enter.
-
-const deleteItem = (id: string | number) => {
-    router.delete(propertyTypeRoutes.destroy(id), {
-        preserveScroll: true,
-        onSuccess: () => toast.success('Registro eliminado correctamente.'),
-        onError: (errors) =>
-            toast.error(errors.error ?? 'No se pudo eliminar el registro.'),
-    });
+const deleteDescription = (): string => {
+    return 'Se eliminará el registro seleccionado. Esta acción no se puede deshacer.';
 };
 
 const formatDate = (value?: string | null): string => {
@@ -206,7 +220,7 @@ const formatBoolean = (value?: boolean | null): string => {
             <div class="mb-4 flex items-center justify-between gap-2">
                 <Link
                     :href="propertyTypeRoutes.create()"
-                    class="flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90"
+                    class="flex cursor-pointer items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90"
                 >
                     <Plus class="h-4 w-4" />
                     Crear tipo de propiedad
@@ -240,12 +254,17 @@ const formatBoolean = (value?: boolean | null): string => {
                             <div class="flex justify-end gap-2 pr-2">
                                 <Link
                                     :href="propertyTypeRoutes.edit(item.id)"
-                                    class="text-blue-500 transition hover:text-blue-700"
+                                    class="cursor-pointer text-blue-500 transition hover:text-blue-700"
+                                    aria-label="Editar"
                                 >
                                     <Pencil class="h-5 w-5" />
                                 </Link>
 
-                                <DeleteActionButton :id="item.id" @confirm="deleteItem" />
+                                <ButtonDeleteAction
+                                    :url="propertyTypeRoutes.destroy.url(item.id)"
+                                    title="¿Eliminar tipo de propiedad?"
+                                    :description="deleteDescription()"
+                                />
                             </div>
                         </TableCell>
                     </TableRow>
@@ -261,27 +280,127 @@ const formatBoolean = (value?: boolean | null): string => {
             <DataTablePagination
                 :pagination="props.propertyTypes"
                 :route="propertyTypeRoutes.index.url()"
-                :filters="{ search }"
+                :filters="{
+                    search,
+                    per_page: props.propertyTypes.per_page,
+                }"
             />
         </div>
     </div>
 </template>
 ```
 
+`preserveState: true` evita que el input pierda foco en Inertia 3. Si querés evitar una request por tecla, agregá debounce o dispará la búsqueda con Enter.
+
 Reglas:
 
-- Si no hay búsqueda, eliminá el input, `search`, `applyFilters`, `watch`, `usePage` y los imports `Search` e `Input`; quitá el binding `:filters="{ search }"` (pasá `:filters="{}"` si el componente lo requiere).
-- Si no hay `DataTablePagination`, creá el componente compartido o eliminá el bloque de paginación si el proyecto no pagina. No dejes imports sin usar.
+- Si no hay búsqueda, eliminá el input, `search`, `applyFilters`, `watch`, `usePage` y los imports `Search` e `Input`; pasá `:filters="{}"` o solo `per_page` si el componente lo requiere.
+- **Siempre** usá `DataTablePagination` y `ButtonDeleteAction` en el listado. Si no existen, creá los componentes compartidos; no uses un botón de eliminar inline ni omitas la paginación.
 - Si el componente usa otras opciones de `per_page` (`25`, `50`), actualizá `__PER_PAGE_VALUES__`, `__DEFAULT_PER_PAGE__` y `__PER_PAGE_OPTIONS__` en las plantillas.
-- Si no hay `DeleteActionButton`, usá un botón con confirmación nativa o creá el componente.
 - Para relaciones: `{{ item.propertyType?.name ?? '—' }}`.
 - Para booleanos: `{{ formatBoolean(item.active) }}`.
 - Para fechas puras: `formatDate(item.published_on)`.
 - Para datetime: `formatDateTime(item.published_at)`.
 - Para decimales: `formatNumber(item.price)` con `Intl.NumberFormat`.
-- Si el proyecto ya maneja flash global, quitá el `toast` local de éxito y dejá que el backend muestre el mensaje.
+- Si el proyecto ya maneja flash global, quitá los `toast` locales de éxito (`ButtonDeleteAction`, `FormModal` y páginas) y dejá que el backend muestre el mensaje.
+- **Todos los `<Button>`** deben llevar `cursor-pointer` explícito en el `class` (incluidos crear, editar, guardar, cancelar, paginación, `ButtonDeleteAction` y modal). Los `<Link>` con apariencia de botón también.
 
-## Create.vue
+## Modo modal (<4 campos)
+
+Cuando el CRUD tiene 1, 2 o 3 campos, `Index.vue` maneja el alta y la edición con un `FormModal` y no existen `Create.vue`/`Update.vue`. Usá `templates/page-index-modal.vue.tpl` y `templates/form-modal.vue.tpl` como referencia. Patrón de referencia del proyecto: `resources/js/pages/OperationType/Index.vue` + `resources/js/components/OperationType/OperationTypeFormModal.vue`.
+
+### Index.vue en modo modal
+
+Puntos clave:
+
+- Importa `ButtonDeleteAction` y `DataTablePagination` desde `@/components/TableComponentes/`, `Button` desde `@/components/ui/button` y `{Model}FormModal` desde `@/components/{Model}/{Model}FormModal.vue`.
+- Recibe `filters: { search?: string; per_page?: number }` por props y las opciones de relaciones (`propertyTypes`, etc.) si el CRUD tiene `foreignId`.
+- Mantiene:
+  ```ts
+  const search = ref(props.filters.search ?? '');
+  const formModalOpen = ref(false);
+  const editingItem = ref<PropertyType | null>(null);
+
+  function openCreateModal(): void {
+      editingItem.value = null;
+      formModalOpen.value = true;
+  }
+
+  function openEditModal(item: PropertyType): void {
+      editingItem.value = item;
+      formModalOpen.value = true;
+  }
+  ```
+- El botón **Nuevo** es un `<Button type="button" class="cursor-pointer" @click="openCreateModal">` con `<Plus />`.
+- El botón **Editar** de cada fila es un `<Button variant="ghost" size="icon" class="cursor-pointer" aria-label="Editar" @click="openEditModal(item)">` dentro de un `Tooltip` (no es un `<Link>`).
+- Cada fila usa:
+  ```vue
+  <ButtonDeleteAction
+      :url="propertyTypeRoutes.destroy.url(item.id)"
+      title="¿Eliminar tipo de propiedad?"
+      :description="deleteDescription()"
+  />
+  ```
+- El buscador usa un `<form @submit.prevent="applyFilters">` y `preserveState: true`; `applyFilters` envía `search`, `page: 1` y `per_page`.
+- Siempre renderiza `DataTablePagination` con `filters` que incluyan `search` y `per_page`.
+- Al final del template renderiza el modal:
+  ```vue
+  <PropertyTypeFormModal
+      v-model:open="formModalOpen"
+      :property-type="editingItem"
+      :property-types="props.propertyTypes"
+  />
+  ```
+  El `:property-types` solo se pasa si el modal tiene un select de esa relación; si no hay relaciones, se omite. El prop del modelo va en kebab-case (`:property-type`, `:operation-type`, etc.).
+
+### FormModal.vue
+
+- Props:
+  ```ts
+  const props = defineProps<{
+      open: boolean;
+      propertyType: PropertyType | null;
+      // opciones de relaciones si corresponden:
+      propertyTypes?: Array<{ id: number; name: string }>;
+  }>();
+  ```
+- Emite `update:open`:
+  ```ts
+  const emit = defineEmits<{
+      (e: 'update:open', value: boolean): void;
+  }>();
+  ```
+- Usa `isEditing = computed(() => props.propertyType !== null)`.
+- Usa `Dialog` de shadcn-vue (`Dialog`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose`) y `Button`, `Input`, `Label`, `Spinner`, `InputError`.
+- Reset del formulario al abrir:
+  ```ts
+  const getInitialValues = () => ({
+      name: props.propertyType?.name ?? '',
+      active: props.propertyType?.active ?? false,
+      property_type_id: String(props.propertyType?.property_type_id ?? ''),
+  });
+
+  const { handleSubmit, defineField, errors, setErrors, resetForm } = useForm({
+      validationSchema: schema,
+      initialValues: getInitialValues(),
+  });
+
+  watch(
+      () => props.open,
+      (open) => {
+          if (open) {
+              resetForm({ values: getInitialValues() });
+              setErrors({});
+          }
+      },
+  );
+  ```
+- El submit distingue crear/editar con `router.post` / `router.put` y en `onSuccess` emite `update:open` con `false` y cierra el modal. En `onError` hace `setErrors(serverErrors)` y muestra toast.
+- Si el modelo tiene un campo `datetime`, incluí el helper `toDateTimeInput` dentro del `FormModal` y usalo en `getInitialValues()` (misma función que en `Update.vue`).
+- El footer tiene **Cancelar** (`DialogClose` + `<Button type="button" variant="secondary" class="cursor-pointer">`) y **Guardar/Actualizar** (`<Button type="submit" form="...-form-modal" class="cursor-pointer">` con `<Spinner v-if="saving" />`). Ambos con `cursor-pointer`.
+- El id del formulario debe ser único por modelo, por ejemplo `property-type-form-modal`, y el botón submit lo referencia con `form="property-type-form-modal"`.
+
+## Create.vue (solo modo página, >=4 campos)
 
 ```vue
 <script setup lang="ts">
@@ -403,7 +522,12 @@ Formulario:
                 Guardar
             </Button>
 
-            <Button as-child variant="outline" :disabled="saving" class="shadow-none">
+            <Button
+                as-child
+                variant="outline"
+                :disabled="saving"
+                class="cursor-pointer shadow-none"
+            >
                 <Link :href="propertyTypeRoutes.index()">Cancelar</Link>
             </Button>
         </CardFooter>
@@ -411,7 +535,7 @@ Formulario:
 </template>
 ```
 
-## Update.vue
+## Update.vue (solo modo página, >=4 campos)
 
 Igual que Create, pero:
 
@@ -661,14 +785,23 @@ No agregues validación de cliente si el proyecto no la usa. La validación del 
 
 - Si existe `vue-sonner`, usá `toast.success` / `toast.error`.
 - Verificá que el layout monte `<Toaster />`; si no está, los toasts no se ven.
-- Si existe un manejador global de flash, el backend puede enviar `->with('success', ...)`; no dupliques el toast local.
+- `ButtonDeleteAction` y `FormModal` muestran toast local de éxito/error; si el proyecto usa flash global, quitalos y dejá que el backend muestre el mensaje.
 - Si no hay ninguno, no inventes una librería. Mostrá errores con `InputError` y un mensaje inline.
 
 ## Componentes compartidos
 
-Antes de crear `DataTablePagination.vue` o `DeleteActionButton.vue`, verificá que no existan. Si existen, usalos tal cual. Si no, copiá las plantillas y ajustá imports/estilos al proyecto.
+Siempre creá o reutilizá estos dos componentes en el listado, en ambos modos:
 
-`DeleteActionButton` usa `tooltip`; si el proyecto no lo tiene, eliminá el wrapper `Tooltip*` y dejá el botón dentro de `AlertDialogTrigger`. No instales el componente sin aprobación.
+```text
+{componentsRoot}/TableComponentes/DataTablePagination.vue
+{componentsRoot}/TableComponentes/ButtonDeleteAction.vue
+```
+
+Antes de crearlos, verificá si el proyecto ya tiene `DataTablePagination` o `ButtonDeleteAction` (por ejemplo en `components/TableComponentes/` o en otra carpeta) y usalos tal cual. Si no existen, copiá las plantillas y ajustá imports/estilos al proyecto. **No omitas ninguno de los dos** en el `Index.vue`.
+
+`ButtonDeleteAction` recibe `url`, `title`, `description`, `tooltip`, `confirmLabel` y `cancelLabel`, y emite `deleted`. Usa `Dialog` y `Tooltip`, no `AlertDialog`. Si el proyecto no tiene `tooltip`, eliminá el wrapper `Tooltip*` y dejá el `Button` como trigger del `Dialog`. Si no tiene `dialog`, pedí aprobación para instalarlo (`npx shadcn-vue@latest add dialog`).
+
+Todos los `<Button>` de `DataTablePagination` y `ButtonDeleteAction` deben tener `cursor-pointer` explícito en su `class`.
 
 No sobreescribas componentes existentes: pueden tener cambios del equipo (por ejemplo, soporte de `status` o flash).
 
@@ -687,7 +820,10 @@ No dupliques la entrada si ya existe.
 ## Criterio de cierre
 
 - Los imports resuelven (rutas, tipos, UI).
-- Las props de cada página coinciden con el controlador.
+- Las props de cada página/componente coinciden con lo que devuelve el controlador.
 - El formulario envía `snake_case`.
+- Si el CRUD tiene menos de 4 campos, existen `Index.vue` + `{Model}FormModal.vue` y no existen `Create.vue`/`Update.vue`.
+- El `Index.vue` importa y usa `DataTablePagination` y `ButtonDeleteAction`.
+- Todos los `<Button>` tienen `cursor-pointer` explícito.
 - La búsqueda y la paginación funcionan.
 - `vue-tsc` y el build pasan.

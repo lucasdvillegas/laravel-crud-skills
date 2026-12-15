@@ -11,9 +11,9 @@ El skill reemplaza al generador PHP: el agente descubre las convenciones del pro
 - Controlador resource con búsqueda, paginación y relaciones.
 - Rutas resource dentro del grupo/middleware correcto.
 - Tipo TypeScript.
-- Páginas Vue `Index`, `Create` y `Update`.
-- Componentes compartidos de paginación y eliminación (solo si faltan).
-- Entrada en el sidebar (si el proyecto lo usa).
+- Páginas Vue `Index`, `Create` y `Update`; si el CRUD tiene menos de 4 campos, usa un modal (`FormModal.vue`) para crear y editar.
+- Listados siempre con `DataTablePagination` y `ButtonDeleteAction`.
+- Todos los botones con `cursor-pointer` explícito.
 - Verificación con Wayfinder, rutas, Pint, PHPStan, `vue-tsc` y build.
 
 ## Requisitos
@@ -114,11 +114,13 @@ Si OpenCode no detecta el skill, ejecutá `/reload` o abrí una sesión nueva.
 │           ├── factory.php.tpl
 │           ├── seeder.php.tpl
 │           ├── type.ts.tpl
+│           ├── page-index-modal.vue.tpl
+│           ├── form-modal.vue.tpl
 │           ├── page-index.vue.tpl
 │           ├── page-create.vue.tpl
 │           ├── page-update.vue.tpl
 │           ├── datatable-pagination.vue.tpl
-│           └── delete-action-button.vue.tpl
+│           └── button-delete-action.vue.tpl
 ├── EVALUATION.md
 ├── LICENSE.md
 └── README.md
@@ -138,6 +140,9 @@ El skill corrige los problemas críticos del generador:
 - Formularios con claves `snake_case`.
 - Fechas puras y datetime con inicialización correcta.
 - Relaciones `belongsTo` y selects.
+- CRUDs con menos de 4 campos resueltos con modal para crear y editar.
+- Listados siempre con `DataTablePagination` y `ButtonDeleteAction`.
+- Todos los botones con `cursor-pointer` explícito.
 - `Route::resource` sin `show` cuando no hay método `show`.
 - Protección contra sobreescritura de archivos.
 - Verificación posterior a la generación.

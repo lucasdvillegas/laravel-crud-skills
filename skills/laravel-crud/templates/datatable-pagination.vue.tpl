@@ -24,32 +24,50 @@ const props = withDefaults(
     defineProps<{
         pagination: Pagination;
         route: string;
-        filters?: Record<string, string | undefined>;
+        filters?: Record<string, string | number | null | undefined>;
     }>(),
     {
         filters: () => ({}),
     },
 );
 
+function cleanFilters(): Record<string, string | number | null | undefined> {
+    return Object.fromEntries(
+        Object.entries(props.filters).filter(
+            ([, value]) =>
+                value !== null && value !== undefined && value !== '',
+        ),
+    );
+}
+
 const goToPage = (page: number) => {
-    router.get(props.route, {
-        ...props.filters,
-        page,
-        per_page: props.pagination.per_page,
-    });
+    router.get(
+        props.route,
+        {
+            ...cleanFilters(),
+            page,
+            per_page: props.pagination.per_page,
+        },
+        {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        },
+    );
 };
 
 const changePerPage = (value: any) => {
     router.get(
         props.route,
         {
-            ...props.filters,
+            ...cleanFilters(),
             page: 1,
             per_page: Number(value),
         },
         {
             preserveState: true,
             preserveScroll: true,
+            replace: true,
         },
     );
 };

@@ -36,12 +36,24 @@ database/seeders/{Model}Seeder.php
 app/Http/Requests/{Model}Request.php
 app/Http/Controllers/{Model}Controller.php
 {typesRoot}/{type_file}.ts
+{componentsRoot}/TableComponentes/DataTablePagination.vue
+{componentsRoot}/TableComponentes/ButtonDeleteAction.vue
+```
+
+Según el modo:
+
+```text
+# Modo modal (<4 campos)
+{pagesRoot}/{Model}/Index.vue
+{componentsRoot}/{Model}/{Model}FormModal.vue
+
+# Modo página (>=4 campos)
 {pagesRoot}/{Model}/Index.vue
 {pagesRoot}/{Model}/Create.vue
 {pagesRoot}/{Model}/Update.vue
 ```
 
-Además, `routes/web.php` debe aparecer como modificado y el sidebar solo si el proyecto tiene navegación.
+Además, `routes/web.php` debe aparecer como modificado y el sidebar solo si el proyecto tiene navegación. En modo modal no deben existir `Create.vue` ni `Update.vue`.
 
 ## 2. Migración
 
@@ -124,6 +136,7 @@ DELETE    propertyTypes/{propertyType}        propertyTypes.destroy
 Verificá:
 
 - No aparece `show` si el controlador no lo implementa.
+- En modo modal (<4 campos) solo aparecen `index`, `store`, `update` y `destroy`; no deben aparecer `create` ni `edit`.
 - El parámetro (`{propertyType}`) coincide con el nombre del método del controlador.
 - La ruta está dentro del middleware correcto.
 - El prefijo de nombre, si existe, coincide con los redirects.
@@ -202,19 +215,36 @@ npm run format:check
 
 `npm run check` es el script de Vite+ del starter kit 13; si no existe, usá lint/formato por separado. No agregues reglas nuevas ni reformatees todo el proyecto.
 
+### Revisión de componentes y botones
+
+Comprobá antes de cerrar:
+
+- `Index.vue` importa y usa `DataTablePagination` y `ButtonDeleteAction`.
+- `ButtonDeleteAction.vue` y `DataTablePagination.vue` existen (o se reutilizaron los existentes).
+- Todos los `<Button>` tienen `cursor-pointer` explícito. Buscá los que no lo tengan, por ejemplo:
+
+  ```bash
+  grep -rn "<Button" resources/js/pages resources/js/components | grep -v "cursor-pointer"
+  ```
+
+  Revisá también `ButtonDeleteAction`, el `FormModal`, las páginas `Create/Update`, las acciones de crear/editar y los enlaces con apariencia de botón.
+- Si el CRUD es modo modal, existe `{Model}FormModal.vue`, `Index.vue` abre/cierra el modal y no existen `Create.vue`/`Update.vue`.
+- El modal usa `Dialog` y `DialogClose`; el proyecto tiene los componentes `ui/dialog`.
+
 ## 11. Smoke test manual
 
 Con el servidor levantado (`composer dev`, `npm run dev` + `php artisan serve`, o el script del proyecto):
 
 1. Abrí `/{routeKey}`.
-2. Verificá que la tabla muestra datos o el estado vacío.
+2. Verificá que la tabla muestra datos o el estado vacío y que se renderizan `DataTablePagination` y `ButtonDeleteAction`.
 3. Buscá por el campo configurado.
 4. Cambiá `per_page` y verificá que el backend respeta el valor.
-5. Creá un registro.
-6. Editá el registro.
-7. Eliminá el registro.
-8. Verificá que el sidebar navega al CRUD.
-9. Verificá que los errores de validación se muestran en el campo correcto.
+5. Creá un registro (en modo página: `/{routeKey}/create`; en modo modal: botón **Nuevo** que abre el `Dialog`).
+6. Editá el registro (en modo página: `/{routeKey}/{id}/edit`; en modo modal: botón editar de la fila que abre el `Dialog` con los datos cargados).
+7. Eliminá el registro desde `ButtonDeleteAction` y confirmá el diálogo.
+8. Verificá que el modal se cierra al guardar, que al reabrirlo se resetean los valores y que los errores de validación se muestran en el campo correcto.
+9. Verificá que el sidebar navega al CRUD.
+10. Revisá visualmente que todos los botones muestran `cursor-pointer` al pasar el mouse.
 
 Si no podés levantar el servidor, reportalo como verificación pendiente; no lo declares exitoso.
 

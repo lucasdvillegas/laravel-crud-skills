@@ -55,8 +55,11 @@ Buscá:
 - Librería de formularios: `vee-validate` + `yup`, `@inertiajs/vue3` `useForm`, otra.
 - Notificaciones: `vue-sonner`, flash global, otro.
 - Si usa `vue-sonner`, verificá que el `<Toaster />` esté montado en el layout o en `app.ts`.
-- Componentes shadcn disponibles: `table`, `alert-dialog`, `select`, `checkbox`, `textarea`, `tooltip`, `spinner`, `label`, `card`, `button`, `input`.
+- Componentes shadcn disponibles: `table`, `dialog`, `select`, `checkbox`, `textarea`, `tooltip`, `spinner`, `label`, `card`, `button`, `input`.
 - Existencia de `resources/js/components/InputError.vue`.
+- Si el proyecto ya tiene `TableComponentes/DataTablePagination.vue` y `TableComponentes/ButtonDeleteAction.vue` (o nombres/rutas equivalentes) y cómo los importa.
+- Si hay CRUDs chicos que usan un `FormModal.vue` con `Dialog` (patrón de referencia: `OperationType`).
+- Si los botones del proyecto usan `cursor-pointer` explícito o dependen del `Button` base.
 - `vite.config.*`: si Wayfinder usa `formVariants: true` o si el proyecto ya usa `.form()`.
 - Cómo se arma el sidebar y qué tipo usa (`NavItem`).
 
@@ -72,8 +75,8 @@ Si hay un CRUD, es la fuente de verdad. Leé completo el más parecido al que va
 6. Controlador.
 7. Rutas.
 8. Tipo TypeScript.
-9. `Index.vue`, `Create.vue`, `Update.vue`.
-10. Entrada del sidebar.
+9. `Index.vue` y, según el modo, `FormModal.vue` o `Create.vue` + `Update.vue`.
+10. Componentes compartidos de tabla (`DataTablePagination`, `ButtonDeleteAction`) y entrada del sidebar.
 
 No copies a ciegas: detectá qué partes fueron generadas y cuáles fueron personalizadas (por ejemplo, un `destroy` con reglas de negocio).
 
@@ -96,10 +99,13 @@ forms: "vee-validate + yup"
 toasts: "vue-sonner | flash global | ninguno"
 ui:
   table: true
-  alert_dialog: true
+  dialog: true
   select: true
   checkbox: true
   textarea: false
+table_components: "TableComponentes/DataTablePagination.vue, TableComponentes/ButtonDeleteAction.vue"
+small_crud_pattern: "Index.vue + {Model}FormModal.vue con Dialog (<4 campos)"
+buttons_cursor: "cursor-pointer explícito"
 routes:
   file: routes/web.php
   group: "auth + verified"

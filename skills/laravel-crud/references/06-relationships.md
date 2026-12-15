@@ -117,7 +117,9 @@ $properties = Property::query()
 
 Sin `with()`, Eloquent hace lazy loading (N+1); la relación puede ser `null` si no hay registro relacionado o si el proyecto deshabilita lazy loading.
 
-#### Create / Edit
+#### Create / Edit (solo modo página)
+
+En modo página (4 o más campos):
 
 ```php
 'propertyTypes' => PropertyType::query()
@@ -132,6 +134,35 @@ Si el display es `code`:
 ```
 
 El nombre de la prop (`propertyTypes`) debe coincidir con la que declara la página.
+
+#### Modo modal (<4 campos)
+
+En modo modal no existen `create()`/`edit()` ni `Create.vue`/`Update.vue`. Las opciones del select se devuelven en el `index` y se pasan al modal a través de `Index.vue`:
+
+```php
+return Inertia::render('Property/Index', [
+    'properties' => $properties,
+    'filters' => [
+        'search' => $search,
+        'per_page' => $perPage,
+    ],
+    'propertyTypes' => PropertyType::query()
+        ->orderBy('name')
+        ->get(['id', 'name']),
+]);
+```
+
+En `Index.vue` declarás la prop (`propertyTypes: Array<{ id: number; name: string }>;`) y la pasás al modal:
+
+```vue
+<PropertyFormModal
+    v-model:open="formModalOpen"
+    :property="editingItem"
+    :property-types="props.propertyTypes"
+/>
+```
+
+El `FormModal` declara la misma prop y la usa en el `<Select>`. Si el CRUD tiene menos de 4 campos y no tiene relaciones, no agregues props de opciones.
 
 #### Store / Update
 

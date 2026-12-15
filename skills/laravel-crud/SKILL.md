@@ -119,6 +119,7 @@ Reglas de la especificación:
 - `per_page` debe coincidir con las opciones del componente `DataTablePagination`.
 - `search.fields` debe contener solo columnas reales de texto.
 - Si no hay campos de texto, no generes búsqueda; dejá el listado con paginación.
+- **Modo de UI:** si la cantidad de campos editables es **menor a 4**, el CRUD usa **modal** para crear y editar. Con **4 o más campos**, usa páginas `Create.vue` y `Update.vue`. El listado siempre usa `DataTablePagination` y `ButtonDeleteAction`.
 
 **Criterio de cierre:** cada campo tiene tipo, etiqueta, nulabilidad y reglas de validación definidas.
 
@@ -157,37 +158,53 @@ Usá `references/04-backend.md` y las plantillas de `templates/`. Reglas crític
 - Nombre de ruta: `{prefijo?}.{routeKey}`; incluye el prefijo del grupo (`admin.`).
 - Import de Wayfinder: `@/routes/{prefijo?}/{routeKey}` con el casing exacto.
 - Migración: `{timestamp}_create_{table}_table.php`.
-- `Route::resource(...)->except(['show'])` salvo que se pida una página Show.
+- `Route::resource(...)->except(['show'])` en modo página, o `->parameters([...])->only(['index', 'store', 'update', 'destroy'])` en modo modal.
 - Insertá la ruta dentro del grupo/middleware correcto, no siempre al final del archivo.
-- El `index` debe implementar búsqueda, `per_page` y pasar `filters` a Inertia.
+- El `index` debe implementar búsqueda, `per_page` y pasar `filters` a Inertia (incluido `per_page`).
+- En modo modal el controlador **no** tiene `create` ni `edit`, y el `index` devuelve las opciones de los selects de relaciones para pasarlas al modal.
 - El Form Request debe usar `Rule::unique(...)->ignore($model)` en updates.
 - Las relaciones `belongsTo` se cargan con `with(...)` y se validan con `exists`.
 
-**Criterio de cierre:** `php artisan route:list --name={routeKey}` muestra las seis rutas esperadas y los parámetros coinciden con los métodos del controlador. Ejecutá Wayfinder acá y verificá el path/casing real antes de escribir el frontend.
+**Criterio de cierre:** `php artisan route:list --name={routeKey}` muestra las rutas esperadas (seis en modo página, cuatro en modo modal) y los parámetros coinciden con los métodos del controlador. Ejecutá Wayfinder acá y verificá el path/casing real antes de escribir el frontend.
 
 ### Fase 4 — Frontend
 
-Generá:
+Generá según el modo:
+
+**Modo modal (menos de 4 campos):**
 
 1. Tipo TypeScript en `{typesRoot}/{type_file}.ts`.
-2. Páginas `Index.vue`, `Create.vue` y `Update.vue` en `{pagesRoot}/{page_dir}/`.
-3. Componentes compartidos solo si no existen:
-   - `DataTablePagination.vue`.
-   - `DeleteActionButton.vue`.
+2. `{pagesRoot}/{page_dir}/Index.vue` usando `templates/page-index-modal.vue.tpl`.
+3. `{componentsRoot}/{Model}/{Model}FormModal.vue` usando `templates/form-modal.vue.tpl`.
+4. No generés `Create.vue` ni `Update.vue`.
+
+**Modo página (4 o más campos):**
+
+1. Tipo TypeScript en `{typesRoot}/{type_file}.ts`.
+2. `{pagesRoot}/{page_dir}/Index.vue` usando `templates/page-index.vue.tpl`.
+3. `{pagesRoot}/{page_dir}/Create.vue` usando `templates/page-create.vue.tpl`.
+4. `{pagesRoot}/{page_dir}/Update.vue` usando `templates/page-update.vue.tpl`.
+
+**Siempre, en ambos modos:**
+
+- Generá o reutilizá `{componentsRoot}/TableComponentes/DataTablePagination.vue` y `{componentsRoot}/TableComponentes/ButtonDeleteAction.vue` (verificá si el proyecto ya los tiene en otra carpeta).
+- El listado debe importar y usar **ambos** componentes: `DataTablePagination` y `ButtonDeleteAction`. No los omitas.
+- Todos los `<Button>` y controles con apariencia de botón deben tener `cursor-pointer` explícito en su `class` (incluidos `ButtonDeleteAction`, paginación, modal, submit y cancelar).
 
 Reglas críticas:
 
 - Los nombres de campo en formularios y tipos son `snake_case`; las variables locales pueden ser `camelCase`.
 - Importá Wayfinder como `@/routes/{prefijo?}/{route_key}` con el casing exacto.
 - Importá el tipo como `@/types/{type_file}`.
-- Usá los componentes UI que ya existen; no inventes imports.
-- El `Index` debe leer `page.props.filters`, enviar `search` y `per_page`, y mostrar relaciones y booleanos con formato legible.
-- El `Create`/`Update` deben mapear cada tipo de campo al control correcto y usar las mismas reglas que el backend.
+- Usá los componentes UI que ya existen; no inventes imports. El modal y `ButtonDeleteAction` usan `Dialog`.
+- En modo página, `Index` lee `page.props.filters`; en modo modal, recibe `filters` por props. En ambos casos envía `search` y `per_page`, y muestra relaciones y booleanos con formato legible.
+- El `Create`/`Update`/`FormModal` deben mapear cada tipo de campo al control correcto y usar las mismas reglas que el backend.
+- El `FormModal` resetea el formulario al abrirse (`resetForm` + `watch` sobre `open`), distingue crear/editar con `isEditing` y usa `router.post` o `router.put` según corresponda.
 - Respetá el layout, breadcrumbs y patrón de notificaciones del proyecto.
 
 Ver `references/05-frontend.md` y `references/06-relationships.md`.
 
-**Criterio de cierre:** las tres páginas compilan y sus props/imports coinciden con lo que devuelve el controlador.
+**Criterio de cierre:** las páginas/componentes del modo elegido compilan y sus props/imports coinciden con lo que devuelve el controlador.
 
 ### Fase 5 — Registro
 
@@ -207,7 +224,7 @@ Ejecutá el checklist de `references/07-verification.md`:
 - `php artisan wayfinder:generate --no-interaction` (con `--with-form` si el proyecto usa `.form()`).
 - `php artisan route:list --name={routeKey}`.
 - Pint, PHPStan y `vue-tsc`/build según los scripts del proyecto.
-- Revisión manual de `/{routeKey}`, `/{routeKey}/create` y `/{routeKey}/{id}/edit`.
+- Revisión manual de `/{routeKey}`; en modo página también `/{routeKey}/create` y `/{routeKey}/{id}/edit`. En modo modal, abrí el diálogo de crear y editar desde el listado.
 
 **Criterio de cierre:** no hay errores de rutas, tipos ni build; si algo falla, se corrige o se reporta con el error exacto.
 
@@ -217,7 +234,7 @@ Entregá un resumen con:
 
 - Archivos creados y editados.
 - Comandos ejecutados y resultado.
-- Decisiones tomadas (route key, tabla, search fields, relaciones).
+- Decisiones tomadas (route key, tabla, search fields, relaciones, modo modal/página).
 - Pasos manuales pendientes (seed, permisos, policies, tests, sidebar si no se pudo editar).
 - Riesgos o deuda técnica introducida a propósito.
 
@@ -237,6 +254,9 @@ Entregá un resumen con:
 10. **No escribir lógica de negocio inventada** en el scaffold.
 11. **No dejar imports sin usar** ni placeholders sin reemplazar.
 12. **No entregar sin verificar** rutas, tipos y build.
+13. **Menos de 4 campos = modal:** no generes `Create.vue`/`Update.vue` ni métodos `create`/`edit` en ese caso.
+14. **Listado siempre con `DataTablePagination` y `ButtonDeleteAction`:** no uses un botón de eliminar inline ni omitas la paginación.
+15. **Todos los botones con `cursor-pointer`:** revisalo en `ButtonDeleteAction`, `DataTablePagination`, modal, páginas y enlaces con apariencia de botón.
 
 ---
 
@@ -252,6 +272,8 @@ Entregá un resumen con:
 | Variable PHP | `Str::camel($model)` | `$propertyType` |
 | Directorio de páginas | Studly singular | `pages/PropertyType` |
 | Archivo de tipo | `Str::camel($model).ts` | `types/propertyType.ts` |
+| Componente modal (<4 campos) | `{componentsRoot}/{Model}/{Model}FormModal.vue` | `components/PropertyType/PropertyTypeFormModal.vue` |
+| Componentes de tabla | `{componentsRoot}/TableComponentes/` | `DataTablePagination.vue`, `ButtonDeleteAction.vue` |
 | Import de rutas | `@/routes/{prefijo?}/{route_key}` | `@/routes/propertyTypes` |
 | Migración | `..._create_{table}_table.php` | `..._create_property_types_table.php` |
 
@@ -270,12 +292,24 @@ app/Http/Requests/{Model}Request.php
 app/Http/Controllers/{Model}Controller.php
 routes/web.php                         # editar, no reemplazar
 {typesRoot}/{type_file}.ts
+{componentsRoot}/TableComponentes/DataTablePagination.vue   # siempre
+{componentsRoot}/TableComponentes/ButtonDeleteAction.vue    # siempre
+{componentsRoot}/{Model}/{Model}FormModal.vue               # solo modo modal
+{componentsRoot}/AppSidebar.vue                             # editar, si existe
+```
+
+En **modo modal (<4 campos)** agregá solo:
+
+```text
+{pagesRoot}/{Model}/Index.vue
+```
+
+En **modo página (>=4 campos)** agregá:
+
+```text
 {pagesRoot}/{Model}/Index.vue
 {pagesRoot}/{Model}/Create.vue
 {pagesRoot}/{Model}/Update.vue
-{componentsRoot}/DataTablePagination.vue   # solo si falta
-{componentsRoot}/DeleteActionButton.vue    # solo si falta
-{componentsRoot}/AppSidebar.vue            # editar, si existe
 ```
 
 ---
@@ -302,9 +336,10 @@ Detalle completo en `references/03-field-types.md`.
 
 ## Backend: decisiones clave
 
-- **Índice:** `->with(...)` para relaciones, `->when($search !== '', ...)` para búsqueda, `->paginate($perPage)->withQueryString()`.
+- **Índice:** `->with(...)` para relaciones, `->when($search !== '', ...)` para búsqueda, `->paginate($perPage)->withQueryString()`, y `filters` con `search` + `per_page`.
 - **Paginación:** permití solo los valores que ofrece el componente (`10`, `15`, `20` por defecto).
-- **Create/Edit:** pasá las opciones de los selects (`Model::orderBy('name')->get(['id','name'])`) y la instancia en Edit.
+- **Create/Edit:** solo en modo página; pasá las opciones de los selects (`Model::orderBy('name')->get(['id','name'])`) y la instancia en Edit. En modo modal, el `index` devuelve esas opciones para que `Index.vue` las pase al `FormModal`.
+- **Modo modal (<4 campos):** el controlador solo tiene `index`, `store`, `update` y `destroy`; la ruta usa `->only(['index', 'store', 'update', 'destroy'])`. No hay `create`/`edit` ni páginas `Create.vue`/`Update.vue`.
 - **Store/Update:** `Model::create($request->validated())` y `$model->update($request->validated())`.
 - **Destroy:** `$model->delete()` y redirect al índice. Si hay FKs restrictivas, capturá `QueryException` y devolvé un error legible.
 - **Rutas:** respetá el grupo de middleware y el prefijo de nombre existente. Si el grupo usa `name('admin.')`, los redirects deben usar `admin.{routeKey}.index`.
@@ -315,12 +350,14 @@ Detalle completo en `references/03-field-types.md`.
 
 ## Frontend: decisiones clave
 
-- **Búsqueda:** `search` inicializado desde `page.props.filters`, `watch` sobre `page.props.filters`, `router.get(route.index.url(), { search, page: 1, per_page })`.
+- **Búsqueda:** en modo página, `search` inicializado desde `page.props.filters` y `watch` sobre esa prop; en modo modal, desde `props.filters.search` y `watch` sobre esa prop. En ambos casos `router.get(route.index.url(), { search, page: 1, per_page })` con `preserveState: true`.
 - **Tabla:** headers con labels; celdas con `—` para nulos; booleanos `Sí`/`No` y `—` si son nullable; fechas formateadas; relaciones con `item.relacion?.nombre`.
+- **Listado reutilizable:** siempre importar y usar `DataTablePagination` y `ButtonDeleteAction` desde `@/components/TableComponentes/`. `ButtonDeleteAction` recibe `:url="route.destroy.url(item.id)"`, `title` y `description`; ya no se define `deleteItem` inline.
 - **Formularios:** `useForm` de `vee-validate` + `yup`, campos `snake_case`, variables `camelCase`, `setErrors` en `onError`, `toast` en éxito/error.
-- **Selects:** el valor de shadcn `Select` es string; el backend acepta strings numéricos con `integer`/`exists`. En Edit, si la FK es a `id`, inicializá con `String(props.model.x_id ?? '')`; si es una FK a `code`, usá el string del código.
-- **Update:** inicializá con `props.{modelCamel}.{field}`; para `datetime-local`, convertí el ISO a hora local y recortá a `YYYY-MM-DDTHH:mm`; para `date`, usá `slice(0, 10)`.
-- **Delete:** `router.delete(route.destroy(id), { onSuccess, onError })` y confirmación con `DeleteActionButton`.
+- **Selects:** el valor de shadcn `Select` es string; el backend acepta strings numéricos con `integer`/`exists`. Si la FK es a `id`, inicializá con `String(props.model.x_id ?? '')`; si es una FK a `code`, usá el string del código.
+- **Update/FormModal:** inicializá con `props.{modelCamel}.{field}` o `props.{modelCamel}?.{field} ?? default`; para `datetime-local`, convertí el ISO a hora local y recortá a `YYYY-MM-DDTHH:mm`; para `date`, usá `slice(0, 10)`.
+- **Modo modal (<4 campos):** `Index.vue` mantiene `formModalOpen` y `editingItem`; el botón Nuevo abre el modal con `null` y el botón Editar con el item. El `FormModal` usa `Dialog`, `defineProps<{ open, model }>()`, `update:open`, `isEditing`, `resetForm` al abrir, `watch(() => props.open, ...)` y `router.post`/`router.put` según corresponda. No hay `Create.vue`/`Update.vue`.
+- **Botones:** todo `<Button>` debe incluir `cursor-pointer` explícito en su `class` (crear, editar, guardar, cancelar, paginación, `ButtonDeleteAction`, modal y enlaces con apariencia de botón).
 - **Layout:** `defineOptions({ layout: { breadcrumbs: [...] } })` solo si el proyecto usa ese patrón.
 
 ---
@@ -367,11 +404,13 @@ Antes de usar las plantillas, leé `templates/README.md` para conocer los tokens
 | `database/factories/{Model}Factory.php` | `templates/factory.php.tpl` |
 | `database/seeders/{Model}Seeder.php` | `templates/seeder.php.tpl` |
 | `{typesRoot}/{type_file}.ts` | `templates/type.ts.tpl` |
-| `Index.vue` | `templates/page-index.vue.tpl` |
-| `Create.vue` | `templates/page-create.vue.tpl` |
-| `Update.vue` | `templates/page-update.vue.tpl` |
-| `DataTablePagination.vue` | `templates/datatable-pagination.vue.tpl` |
-| `DeleteActionButton.vue` | `templates/delete-action-button.vue.tpl` |
+| `Index.vue` (modal, <4 campos) | `templates/page-index-modal.vue.tpl` |
+| `{Model}FormModal.vue` (modal, <4 campos) | `templates/form-modal.vue.tpl` |
+| `Index.vue` (página, >=4 campos) | `templates/page-index.vue.tpl` |
+| `Create.vue` (página, >=4 campos) | `templates/page-create.vue.tpl` |
+| `Update.vue` (página, >=4 campos) | `templates/page-update.vue.tpl` |
+| `TableComponentes/DataTablePagination.vue` | `templates/datatable-pagination.vue.tpl` |
+| `TableComponentes/ButtonDeleteAction.vue` | `templates/button-delete-action.vue.tpl` |
 
 ---
 

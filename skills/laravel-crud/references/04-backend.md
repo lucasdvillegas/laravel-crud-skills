@@ -263,6 +263,7 @@ class PropertyTypeController extends Controller
             'propertyTypes' => $propertyTypes,
             'filters' => [
                 'search' => $search,
+                'per_page' => $perPage,
             ],
         ]);
     }
@@ -270,12 +271,15 @@ class PropertyTypeController extends Controller
 
 Notas:
 
-- Si no hay búsqueda, eliminá el `when` y el `filters` (o pasá `filters: ['search' => '']` si la página lo espera).
+- Si no hay búsqueda, eliminá el `when` y dejá `filters` con `per_page` (o `search: ''` si la página lo espera).
 - Si hay relaciones, agregá `->with('propertyType')` antes de `paginate`.
 - `withQueryString()` conserva los filtros en los links de paginación.
 - Los valores de `per_page` deben coincidir con los del componente de paginación.
+- `filters` debe incluir `search` y `per_page`; el `Index.vue` los usa para la búsqueda y la paginación.
 
-### Create y Edit con opciones de selects
+### Create y Edit con opciones de selects (solo modo página)
+
+Estos métodos solo se generan cuando el CRUD tiene **4 o más campos**.
 
 ```php
     public function create(): Response
@@ -317,6 +321,43 @@ Si el modelo tiene relaciones `belongsTo`, agregá las opciones del select en am
 - Pasá solo las columnas necesarias (`id` y la columna visible).
 - Si la relación usa `code` en vez de `id`, ajustá la validación `exists` y el valor del select.
 - Si no hay relaciones, no agregues props vacías.
+
+### Modo modal (menos de 4 campos)
+
+Cuando el CRUD tiene **1, 2 o 3 campos editables**, no generes `create()` ni `edit()`, no agregues páginas `Create.vue`/`Update.vue` y la ruta solo expone `index`, `store`, `update` y `destroy`. El alta y la edición se resuelven en un `FormModal.vue` dentro de `Index.vue`.
+
+Si hay relaciones `belongsTo`, el `index` debe devolver las opciones del select para que `Index.vue` las pase al modal:
+
+```php
+public function index(Request $request): Response
+{
+    $search = trim((string) $request->string('search'));
+    $perPage = (int) $request->integer('per_page', 10);
+    $perPage = in_array($perPage, [10, 15, 20], true) ? $perPage : 10;
+
+    $properties = Property::query()
+        ->with('propertyType')
+        ->when($search !== '', function ($query) use ($search) {
+            $query->where('title', 'like', "%{$search}%");
+        })
+        ->latest()
+        ->paginate($perPage)
+        ->withQueryString();
+
+    return Inertia::render('Property/Index', [
+        'properties' => $properties,
+        'filters' => [
+            'search' => $search,
+            'per_page' => $perPage,
+        ],
+        'propertyTypes' => PropertyType::query()
+            ->orderBy('name')
+            ->get(['id', 'name']),
+    ]);
+}
+```
+
+En modo modal el controlador queda con cuatro métodos: `index`, `store`, `update` y `destroy`. No agregues `show`, `create` ni `edit`.
 
 ### Store, Update y Destroy
 
@@ -367,6 +408,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 ```
 
+En **modo modal (menos de 4 campos)**, la ruta solo expone listado, alta, actualización y eliminación:
+
+```php
+Route::resource('operationTypes', OperationTypeController::class)
+    ->parameters(['operationTypes' => 'operationType'])
+    ->only(['index', 'store', 'update', 'destroy']);
+```
+
+No incluyas `create`, `edit` ni `show` en modo modal.
+
 Si el grupo usa prefijo de nombre, los redirects y el import de Wayfinder lo incluyen:
 
 ```php
@@ -386,8 +437,8 @@ Reglas:
 3. Si no hay CRUDs, ubicá la ruta donde el proyecto registra las pantallas autenticadas; si no está claro, preguntá.
 4. No la agregues después de `require` si eso la deja fuera del grupo.
 5. Evitá duplicados: si `Route::resource('propertyTypes'` ya existe, no la repitas.
-6. Usá `->except(['show'])` salvo que exista método `show` y página Show.
-7. Si el grupo tiene prefijo de nombre, no lo olvides en los redirects.
+6. En modo página usá `->except(['show'])` salvo que exista método `show` y página Show. En modo modal usá `->parameters([...])->only(['index', 'store', 'update', 'destroy'])`.
+7. Si el grupo tiene prefijo de nombre, no lo olvidés en los redirects.
 
 ## Orden de imports
 
@@ -409,5 +460,6 @@ Mantené el orden que use el proyecto (Pint puede reordenar).
 - La migración corre sin errores.
 - El modelo tiene `$fillable`, casts y relaciones.
 - El request valida todos los campos y unique en update.
-- El controlador tiene index/create/store/edit/update/destroy.
-- `route:list` muestra las rutas esperadas y los parámetros coinciden con los métodos.
+- En modo página el controlador tiene `index`, `create`, `store`, `edit`, `update` y `destroy`.
+- En modo modal el controlador tiene `index`, `store`, `update` y `destroy`; el `index` devuelve las opciones de relaciones necesarias.
+- `route:list` muestra las rutas esperadas (seis en modo página, cuatro en modo modal) y los parámetros coinciden con los métodos.

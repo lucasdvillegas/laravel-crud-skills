@@ -103,7 +103,9 @@ Wayfinder genera `resources/js/routes/admin/propertyTypes/index.ts`; el import e
 | Migración | snake | `..._create_property_types_table.php` |
 | Página | Studly | `pages/PropertyType/Index.vue` |
 | Tipo | camel | `types/propertyType.ts` |
-| Componente compartido | Studly | `components/DataTablePagination.vue` |
+| Componente compartido | Studly | `components/TableComponentes/DataTablePagination.vue` |
+| Componente de eliminación | Studly | `components/TableComponentes/ButtonDeleteAction.vue` |
+| FormModal (<4 campos) | `{Model}FormModal` | `components/PropertyType/PropertyTypeFormModal.vue` |
 
 ## Wayfinder
 
@@ -152,11 +154,30 @@ Si el nombre de ruta tiene prefijo (`admin.propertyTypes.index`), Wayfinder gene
 
 El primer argumento de `Inertia::render()` es una ruta relativa al directorio de páginas, sin extensión:
 
+En **modo página (4 o más campos)**:
+
 ```php
 Inertia::render('PropertyType/Index');
 Inertia::render('PropertyType/Create');
 Inertia::render('PropertyType/Update');
 ```
+
+En **modo modal (menos de 4 campos)** solo se renderiza el listado; el alta y la edición viven en un `Dialog` dentro de `Index.vue`:
+
+```php
+Inertia::render('PropertyType/Index');
+```
+
+El componente modal se ubica en `{componentsRoot}/{Model}/{Model}FormModal.vue` (`resources/js/components/PropertyType/PropertyTypeFormModal.vue`).
+
+Los componentes de tabla compartidos viven por defecto en `{componentsRoot}/TableComponentes/`:
+
+```text
+resources/js/components/TableComponentes/DataTablePagination.vue
+resources/js/components/TableComponentes/ButtonDeleteAction.vue
+```
+
+Si el proyecto ya los tiene en otra carpeta, usá la ruta existente; si no existen, creá esa carpeta.
 
 Si el directorio real es `resources/js/pages`, la página debe estar en `resources/js/pages/PropertyType/Index.vue`. No crees `resources/js/Pages` en paralelo.
 

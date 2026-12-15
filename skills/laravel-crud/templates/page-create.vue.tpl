@@ -103,7 +103,12 @@ __FORM_FIELDS__
                 Guardar
             </Button>
 
-            <Button as-child variant="outline" :disabled="saving" class="shadow-none">
+            <Button
+                as-child
+                variant="outline"
+                :disabled="saving"
+                class="cursor-pointer shadow-none"
+            >
                 <Link :href="__ROUTE_VAR__.index()">Cancelar</Link>
             </Button>
         </CardFooter>
